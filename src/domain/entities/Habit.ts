@@ -1,7 +1,7 @@
 import { HabitId } from '../value-objects/HabitId';
 import { HabitName } from '../value-objects/HabitName';
 import { Streak } from '../value-objects/Streak';
-import { Frequency } from '../value-objects/Frequency';
+import { HabitFrequency } from '../value-objects/HabitFrequency';
 import { DomainError } from '../errors/DomainError';
 
 export interface HabitProps {
@@ -9,12 +9,15 @@ export interface HabitProps {
   userId: string;
   name: HabitName;
   description: string;
-  frequency: Frequency;
+  frequency: HabitFrequency;
+  color: string;
+  icon: string;
+  reminderTime?: string; // HH:MM format, e.g. "08:30"
   streak: Streak;
   completedDates: Date[];
   createdAt: Date;
   updatedAt: Date;
-  isArchived: boolean;
+  archivedAt?: Date;
 }
 
 export interface CreateHabitProps {
@@ -22,7 +25,10 @@ export interface CreateHabitProps {
   userId: string;
   name: HabitName;
   description: string;
-  frequency: Frequency;
+  frequency: HabitFrequency;
+  color: string;
+  icon: string;
+  reminderTime?: string;
   createdAt?: Date;
 }
 
@@ -35,12 +41,15 @@ export class Habit {
   private readonly _userId: string;
   private _name: HabitName;
   private _description: string;
-  private _frequency: Frequency;
+  private _frequency: HabitFrequency;
+  private _color: string;
+  private _icon: string;
+  private _reminderTime: string | undefined;
   private _streak: Streak;
   private _completedDates: Date[];
   private readonly _createdAt: Date;
   private _updatedAt: Date;
-  private _isArchived: boolean;
+  private _archivedAt: Date | undefined;
 
   private constructor(props: HabitProps) {
     this._id = props.id;
@@ -48,11 +57,14 @@ export class Habit {
     this._name = props.name;
     this._description = props.description;
     this._frequency = props.frequency;
+    this._color = props.color;
+    this._icon = props.icon;
+    this._reminderTime = props.reminderTime;
     this._streak = props.streak;
     this._completedDates = props.completedDates;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
-    this._isArchived = props.isArchived;
+    this._archivedAt = props.archivedAt;
   }
 
   /**
@@ -60,18 +72,23 @@ export class Habit {
    */
   static create(props: CreateHabitProps): Habit {
     const now = props.createdAt ?? new Date();
-    return new Habit({
+    const habitProps: HabitProps = {
       id: props.id,
       userId: props.userId,
       name: props.name,
       description: props.description,
       frequency: props.frequency,
+      color: props.color,
+      icon: props.icon,
       streak: Streak.initial(),
       completedDates: [],
       createdAt: now,
       updatedAt: now,
-      isArchived: false,
-    });
+    };
+    if (props.reminderTime !== undefined) {
+      habitProps.reminderTime = props.reminderTime;
+    }
+    return new Habit(habitProps);
   }
 
   /**
@@ -99,8 +116,20 @@ export class Habit {
     return this._description;
   }
 
-  get frequency(): Frequency {
+  get frequency(): HabitFrequency {
     return this._frequency;
+  }
+
+  get color(): string {
+    return this._color;
+  }
+
+  get icon(): string {
+    return this._icon;
+  }
+
+  get reminderTime(): string | undefined {
+    return this._reminderTime;
   }
 
   get streak(): Streak {
@@ -119,8 +148,14 @@ export class Habit {
     return this._updatedAt;
   }
 
+  /** Date when the habit was archived, or undefined if it is still active. */
+  get archivedAt(): Date | undefined {
+    return this._archivedAt;
+  }
+
+  /** Convenience: whether this habit has been archived. */
   get isArchived(): boolean {
-    return this._isArchived;
+    return this._archivedAt !== undefined;
   }
 
   // ─── Business methods ─────────────────────────────────────────────────────
@@ -131,7 +166,7 @@ export class Habit {
    * Updates the streak accordingly.
    */
   markCompleted(date: Date): void {
-    if (this._isArchived) {
+    if (this.isArchived) {
       throw new DomainError('Cannot complete an archived habit.');
     }
 
@@ -152,7 +187,7 @@ export class Habit {
    * Un-mark a previously completed date.
    */
   unmarkCompleted(date: Date): void {
-    if (this._isArchived) {
+    if (this.isArchived) {
       throw new DomainError('Cannot edit an archived habit.');
     }
 
@@ -172,7 +207,7 @@ export class Habit {
 
   /** Rename the habit. */
   rename(name: HabitName): void {
-    if (this._isArchived) {
+    if (this.isArchived) {
       throw new DomainError('Cannot rename an archived habit.');
     }
     this._name = name;
@@ -181,19 +216,54 @@ export class Habit {
 
   /** Update description. */
   updateDescription(description: string): void {
-    if (this._isArchived) {
+    if (this.isArchived) {
       throw new DomainError('Cannot update an archived habit.');
     }
     this._description = description;
     this._updatedAt = new Date();
   }
 
-  /** Archive the habit — soft delete. */
+  /** Update color. */
+  updateColor(color: string): void {
+    if (this.isArchived) {
+      throw new DomainError('Cannot update an archived habit.');
+    }
+    this._color = color;
+    this._updatedAt = new Date();
+  }
+
+  /** Update icon. */
+  updateIcon(icon: string): void {
+    if (this.isArchived) {
+      throw new DomainError('Cannot update an archived habit.');
+    }
+    this._icon = icon;
+    this._updatedAt = new Date();
+  }
+
+  /** Set or clear the reminder time (HH:MM). */
+  updateReminderTime(reminderTime: string | undefined): void {
+    if (this.isArchived) {
+      throw new DomainError('Cannot update an archived habit.');
+    }
+    if (reminderTime !== undefined) {
+      const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+      if (!timeRegex.test(reminderTime)) {
+        throw new DomainError(
+          `Invalid reminderTime "${reminderTime}". Expected HH:MM format (e.g. "08:30").`,
+        );
+      }
+    }
+    this._reminderTime = reminderTime;
+    this._updatedAt = new Date();
+  }
+
+  /** Archive the habit — soft delete. Sets archivedAt timestamp. */
   archive(): void {
-    if (this._isArchived) {
+    if (this.isArchived) {
       throw new DomainError('Habit is already archived.');
     }
-    this._isArchived = true;
+    this._archivedAt = new Date();
     this._updatedAt = new Date();
   }
 

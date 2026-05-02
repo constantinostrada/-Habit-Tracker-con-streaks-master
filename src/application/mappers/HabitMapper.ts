@@ -7,15 +7,19 @@ import type { HabitDto } from '../dtos/HabitDto';
  */
 export class HabitMapper {
   static toDto(habit: Habit): HabitDto {
+    const freq = habit.frequency;
+    const target = freq.target;
+
     return {
       id: habit.id.value,
       userId: habit.userId,
       name: habit.name.value,
       description: habit.description,
-      frequency: {
-        type: habit.frequency.type,
-        daysOfWeek: [...habit.frequency.daysOfWeek],
-      },
+      frequencyType: freq.type,
+      frequencyTarget: Array.isArray(target) ? [...target] : (target as number),
+      color: habit.color,
+      icon: habit.icon,
+      reminderTime: habit.reminderTime ?? null,
       streak: {
         current: habit.streak.current,
         longest: habit.streak.longest,
@@ -25,7 +29,7 @@ export class HabitMapper {
       completedDates: habit.completedDates.map((d) => d.toISOString()),
       createdAt: habit.createdAt.toISOString(),
       updatedAt: habit.updatedAt.toISOString(),
-      isArchived: habit.isArchived,
+      archivedAt: habit.archivedAt?.toISOString() ?? null,
       isDueToday: habit.isDueToday(),
     };
   }

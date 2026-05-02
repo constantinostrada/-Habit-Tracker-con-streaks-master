@@ -30,7 +30,10 @@ export async function POST(request: NextRequest, { params }: RouteContext): Prom
     }
 
     const useCase = makeMarkHabitCompletedUseCase();
-    const habit = await useCase.execute({ habitId: params.habitId, userId, date });
+    const input = date !== undefined
+      ? { habitId: params.habitId, userId, date }
+      : { habitId: params.habitId, userId };
+    const habit = await useCase.execute(input);
 
     return successResponse(habit);
   } catch (error) {

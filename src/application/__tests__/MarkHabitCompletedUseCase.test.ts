@@ -26,6 +26,8 @@ describe('MarkHabitCompletedUseCase', () => {
       name: 'Read 20 min',
       description: '',
       frequencyType: 'daily',
+      color: '#4A90E2',
+      icon: '📖',
     });
 
     const updated = await markUseCase.execute({
@@ -57,6 +59,8 @@ describe('MarkHabitCompletedUseCase', () => {
       name: 'Yoga',
       description: '',
       frequencyType: 'daily',
+      color: '#27AE60',
+      icon: '🧘',
     });
 
     await expect(

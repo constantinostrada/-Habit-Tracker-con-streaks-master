@@ -28,6 +28,8 @@ describe('GetStreakSummaryUseCase', () => {
       name: 'Morning Run',
       description: '',
       frequencyType: 'daily',
+      color: '#E74C3C',
+      icon: '🏃',
     });
 
     await createUseCase.execute({
@@ -35,6 +37,8 @@ describe('GetStreakSummaryUseCase', () => {
       name: 'Evening Yoga',
       description: '',
       frequencyType: 'daily',
+      color: '#27AE60',
+      icon: '🧘',
     });
 
     await markUseCase.execute({ habitId: h1.id, userId: 'user-1' });

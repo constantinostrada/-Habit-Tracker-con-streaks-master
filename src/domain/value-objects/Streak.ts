@@ -1,4 +1,4 @@
-import type { Frequency } from './Frequency';
+import type { HabitFrequency } from './HabitFrequency';
 
 /**
  * Streak — immutable value object representing the current and longest streak.
@@ -46,7 +46,7 @@ export class Streak {
    * Recalculate streak from scratch based on the full sorted list of completed dates.
    * Returns a new immutable Streak value object.
    */
-  recalculate(sortedDates: Date[], frequency: Frequency): Streak {
+  recalculate(sortedDates: Date[], frequency: HabitFrequency): Streak {
     if (sortedDates.length === 0) {
       return Streak.initial();
     }

@@ -1,8 +1,9 @@
 import { HabitId } from '../../domain/value-objects/HabitId';
 import { HabitName } from '../../domain/value-objects/HabitName';
-import { NotFoundError, UnauthorizedError } from '../../domain/errors/DomainError';
+import { HabitNotFoundException } from '../../domain/errors/DomainError';
+import { UnauthorizedError } from '../../domain/errors/DomainError';
 import type { IHabitRepository } from '../../domain/repositories/IHabitRepository';
-import type { UpdateHabitInputDto, HabitDto } from '../dtos/HabitDto';
+import type { UpdateHabitDto, HabitDto } from '../dtos/HabitDto';
 import { HabitMapper } from '../mappers/HabitMapper';
 
 /**
@@ -11,12 +12,12 @@ import { HabitMapper } from '../mappers/HabitMapper';
 export class UpdateHabitUseCase {
   constructor(private readonly habitRepository: IHabitRepository) {}
 
-  async execute(dto: UpdateHabitInputDto): Promise<HabitDto> {
+  async execute(dto: UpdateHabitDto): Promise<HabitDto> {
     const habitId = HabitId.create(dto.habitId);
-    const habit = await this.habitRepository.findById(habitId);
+    const habit = await this.habitRepository.findById(habitId, dto.userId);
 
     if (!habit) {
-      throw new NotFoundError('Habit', dto.habitId);
+      throw new HabitNotFoundException(dto.habitId);
     }
 
     if (habit.userId !== dto.userId) {
@@ -31,7 +32,20 @@ export class UpdateHabitUseCase {
       habit.updateDescription(dto.description);
     }
 
-    await this.habitRepository.save(habit);
+    if (dto.color !== undefined) {
+      habit.updateColor(dto.color);
+    }
+
+    if (dto.icon !== undefined) {
+      habit.updateIcon(dto.icon);
+    }
+
+    if (dto.reminderTime !== undefined) {
+      // null means "remove reminder"
+      habit.updateReminderTime(dto.reminderTime ?? undefined);
+    }
+
+    await this.habitRepository.update(habit);
 
     return HabitMapper.toDto(habit);
   }

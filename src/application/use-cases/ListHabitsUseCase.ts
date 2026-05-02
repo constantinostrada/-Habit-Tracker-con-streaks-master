@@ -3,16 +3,25 @@ import type { ListHabitsInputDto, HabitDto } from '../dtos/HabitDto';
 import { HabitMapper } from '../mappers/HabitMapper';
 
 /**
- * ListHabitsUseCase — return all habits for a user, with optional "due today" filter.
+ * ListHabitsUseCase — return all habits for a user.
+ *
+ * Supports optional filters:
+ * - includeArchived: when true, archived habits are included (default: false)
+ * - onlyDueToday:   when true, only habits due today are returned
  */
 export class ListHabitsUseCase {
   constructor(private readonly habitRepository: IHabitRepository) {}
 
   async execute(dto: ListHabitsInputDto): Promise<HabitDto[]> {
-    const habits = dto.onlyDueToday
-      ? await this.habitRepository.findDueTodayByUserId(dto.userId)
-      : await this.habitRepository.findAllByUserId(dto.userId);
+    const habits = await this.habitRepository.findAllByUser(
+      dto.userId,
+      dto.includeArchived ?? false,
+    );
 
-    return HabitMapper.toDtoList(habits);
+    const filtered = dto.onlyDueToday
+      ? habits.filter((h) => !h.isArchived && h.isDueToday())
+      : habits;
+
+    return HabitMapper.toDtoList(filtered);
   }
 }

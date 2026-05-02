@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { DomainError, NotFoundError, UnauthorizedError } from '../../../domain/errors/DomainError';
+import {
+  DomainError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../../domain/errors/DomainError';
 
 /**
  * Thin helpers for building consistent JSON API responses.
