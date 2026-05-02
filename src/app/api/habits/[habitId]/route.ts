@@ -12,7 +12,7 @@ import {
   handleError,
 } from '../../../../interfaces/http/helpers/apiResponse';
 import { parseUserId } from '../../../../interfaces/http/helpers/parseUserId';
-import type { UpdateHabitInputDto } from '../../../../application/dtos/HabitDto';
+import type { UpdateHabitDto } from '../../../../application/dtos/HabitDto';
 
 type RouteContext = { params: { habitId: string } };
 
@@ -35,22 +35,36 @@ export async function GET(request: NextRequest, { params }: RouteContext): Promi
 
 /**
  * PATCH /api/habits/:habitId
- * Body: { name?: string; description?: string }
+ * Partially update a habit.
+ *
+ * Body (all fields optional):
+ * {
+ *   "name": "New name",
+ *   "description": "Updated description",
+ *   "color": "#00FF00",
+ *   "icon": "🏃",
+ *   "reminderTime": "09:00"   // pass null to remove
+ * }
  */
 export async function PATCH(request: NextRequest, { params }: RouteContext): Promise<Response> {
   try {
     const userId = parseUserId(request);
     if (!userId) return errorResponse('Missing X-User-Id header.', 401);
 
-    const body = (await request.json()) as Partial<UpdateHabitInputDto>;
+    const body = (await request.json()) as Partial<UpdateHabitDto>;
 
-    const useCase = makeUpdateHabitUseCase();
-    const habit = await useCase.execute({
+    const updateInput: UpdateHabitDto = {
       habitId: params.habitId,
       userId,
-      name: body.name,
-      description: body.description,
-    });
+    };
+    if (body.name !== undefined) updateInput.name = body.name;
+    if (body.description !== undefined) updateInput.description = body.description;
+    if (body.color !== undefined) updateInput.color = body.color;
+    if (body.icon !== undefined) updateInput.icon = body.icon;
+    if (body.reminderTime !== undefined) updateInput.reminderTime = body.reminderTime;
+
+    const useCase = makeUpdateHabitUseCase();
+    const habit = await useCase.execute(updateInput);
 
     return successResponse(habit);
   } catch (error) {
@@ -77,10 +91,8 @@ export async function DELETE(request: NextRequest, { params }: RouteContext): Pr
 }
 
 /**
- * POST /api/habits/:habitId/archive  — handled via the archive sub-route below,
- * but if called via this route with ?action=archive it also works:
- *
  * POST /api/habits/:habitId?action=archive
+ * Archives (soft-deletes) the habit.
  */
 export async function POST(request: NextRequest, { params }: RouteContext): Promise<Response> {
   try {

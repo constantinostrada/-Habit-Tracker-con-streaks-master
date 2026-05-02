@@ -8,20 +8,29 @@ import type { HabitId } from '../value-objects/HabitId';
  * All methods are async because most real implementations involve I/O.
  */
 export interface IHabitRepository {
-  /** Persist a new or updated Habit. */
-  save(habit: Habit): Promise<void>;
-
-  /** Find a single Habit by its identity. Returns null if not found. */
-  findById(id: HabitId): Promise<Habit | null>;
-
-  /** Return all habits belonging to a given user. */
-  findAllByUserId(userId: string): Promise<Habit[]>;
+  /**
+   * Find a single Habit by its identity, scoped to the owning user.
+   * Returns null if the habit does not exist or belongs to a different user.
+   */
+  findById(id: HabitId, userId: string): Promise<Habit | null>;
 
   /**
-   * Return all active (non-archived) habits belonging to a user
-   * that are due on today's date.
+   * Return all habits belonging to a given user.
+   * When includeArchived is false (default) only active habits are returned.
    */
-  findDueTodayByUserId(userId: string): Promise<Habit[]>;
+  findAllByUser(userId: string, includeArchived?: boolean): Promise<Habit[]>;
+
+  /** Persist a brand-new Habit for the first time. */
+  create(habit: Habit): Promise<void>;
+
+  /** Persist changes to an existing Habit. */
+  update(habit: Habit): Promise<void>;
+
+  /**
+   * Soft-delete: mark the habit as archived without removing it from storage.
+   * Delegates the actual state change to the domain entity before calling this.
+   */
+  archive(habit: Habit): Promise<void>;
 
   /** Permanently remove a habit record. */
   delete(id: HabitId): Promise<void>;

@@ -11,7 +11,8 @@ export class GetStreakSummaryUseCase {
   constructor(private readonly habitRepository: IHabitRepository) {}
 
   async execute(dto: GetStreakSummaryInputDto): Promise<StreakSummaryDto> {
-    const habits = await this.habitRepository.findAllByUserId(dto.userId);
+    // Include archived habits so that longest-streak stats remain accurate
+    const habits = await this.habitRepository.findAllByUser(dto.userId, true);
     const summary = this.streakCalculator.computeSummary(habits);
     const topHabit = this.streakCalculator.findTopStreakHabit(
       habits.filter((h) => !h.isArchived),

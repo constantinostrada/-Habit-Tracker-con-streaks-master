@@ -1,7 +1,7 @@
 import { Habit } from '../../domain/entities/Habit';
 import { HabitId } from '../../domain/value-objects/HabitId';
 import { HabitName } from '../../domain/value-objects/HabitName';
-import { Frequency } from '../../domain/value-objects/Frequency';
+import { HabitFrequency, type FrequencyType } from '../../domain/value-objects/HabitFrequency';
 import { Streak } from '../../domain/value-objects/Streak';
 import type { IHabitRepository } from '../../domain/repositories/IHabitRepository';
 
@@ -17,63 +17,59 @@ interface SerializedHabit {
   userId: string;
   name: string;
   description: string;
-  frequencyType: string;
-  frequencyDaysOfWeek: number[];
+  frequencyType: FrequencyType;
+  frequencyTarget: number | number[];
+  color: string;
+  icon: string;
+  reminderTime: string | null;
   streakCurrent: number;
   streakLongest: number;
   streakLastCompletedAt: string | null;
   completedDates: string[];
   createdAt: string;
   updatedAt: string;
-  isArchived: boolean;
+  archivedAt: string | null;
 }
 
 export class InMemoryHabitRepository implements IHabitRepository {
   private readonly store = new Map<string, SerializedHabit>();
 
-  async save(habit: Habit): Promise<void> {
-    const serialized: SerializedHabit = {
-      id: habit.id.value,
-      userId: habit.userId,
-      name: habit.name.value,
-      description: habit.description,
-      frequencyType: habit.frequency.type,
-      frequencyDaysOfWeek: [...habit.frequency.daysOfWeek],
-      streakCurrent: habit.streak.current,
-      streakLongest: habit.streak.longest,
-      streakLastCompletedAt: habit.streak.lastCompletedAt?.toISOString() ?? null,
-      completedDates: habit.completedDates.map((d) => d.toISOString()),
-      createdAt: habit.createdAt.toISOString(),
-      updatedAt: habit.updatedAt.toISOString(),
-      isArchived: habit.isArchived,
-    };
-    this.store.set(serialized.id, serialized);
-  }
+  // ─── IHabitRepository implementation ─────────────────────────────────────
 
-  async findById(id: HabitId): Promise<Habit | null> {
+  async findById(id: HabitId, userId: string): Promise<Habit | null> {
     const raw = this.store.get(id.value);
     if (!raw) return null;
+    if (raw.userId !== userId) return null;
     return this.toDomain(raw);
   }
 
-  async findAllByUserId(userId: string): Promise<Habit[]> {
+  async findAllByUser(userId: string, includeArchived = false): Promise<Habit[]> {
     const results: Habit[] = [];
     for (const raw of this.store.values()) {
-      if (raw.userId === userId) {
-        results.push(this.toDomain(raw));
-      }
+      if (raw.userId !== userId) continue;
+      if (!includeArchived && raw.archivedAt !== null) continue;
+      results.push(this.toDomain(raw));
     }
     return results;
   }
 
-  async findDueTodayByUserId(userId: string): Promise<Habit[]> {
-    const all = await this.findAllByUserId(userId);
-    return all.filter((h) => !h.isArchived && h.isDueToday());
+  async create(habit: Habit): Promise<void> {
+    this.store.set(habit.id.value, this.toSerialized(habit));
+  }
+
+  async update(habit: Habit): Promise<void> {
+    this.store.set(habit.id.value, this.toSerialized(habit));
+  }
+
+  async archive(habit: Habit): Promise<void> {
+    this.store.set(habit.id.value, this.toSerialized(habit));
   }
 
   async delete(id: HabitId): Promise<void> {
     this.store.delete(id.value);
   }
+
+  // ─── Test/dev utilities ───────────────────────────────────────────────────
 
   /** Expose store size for testing convenience. */
   get size(): number {
@@ -85,18 +81,39 @@ export class InMemoryHabitRepository implements IHabitRepository {
     this.store.clear();
   }
 
-  // ─── Mapper: raw → domain entity ─────────────────────────────────────────
+  // ─── Serialization helpers ────────────────────────────────────────────────
+
+  private toSerialized(habit: Habit): SerializedHabit {
+    const target = habit.frequency.target;
+    return {
+      id: habit.id.value,
+      userId: habit.userId,
+      name: habit.name.value,
+      description: habit.description,
+      frequencyType: habit.frequency.type,
+      frequencyTarget: Array.isArray(target) ? [...target] : (target as number),
+      color: habit.color,
+      icon: habit.icon,
+      reminderTime: habit.reminderTime ?? null,
+      streakCurrent: habit.streak.current,
+      streakLongest: habit.streak.longest,
+      streakLastCompletedAt: habit.streak.lastCompletedAt?.toISOString() ?? null,
+      completedDates: habit.completedDates.map((d) => d.toISOString()),
+      createdAt: habit.createdAt.toISOString(),
+      updatedAt: habit.updatedAt.toISOString(),
+      archivedAt: habit.archivedAt?.toISOString() ?? null,
+    };
+  }
 
   private toDomain(raw: SerializedHabit): Habit {
-    return Habit.reconstitute({
+    const props: import('../../domain/entities/Habit').HabitProps = {
       id: HabitId.create(raw.id),
       userId: raw.userId,
       name: HabitName.create(raw.name),
       description: raw.description,
-      frequency: Frequency.reconstitute({
-        type: raw.frequencyType as 'daily' | 'weekly' | 'custom',
-        daysOfWeek: raw.frequencyDaysOfWeek,
-      }),
+      frequency: HabitFrequency.reconstitute(raw.frequencyType, raw.frequencyTarget),
+      color: raw.color,
+      icon: raw.icon,
       streak: Streak.reconstitute(
         raw.streakCurrent,
         raw.streakLongest,
@@ -105,7 +122,13 @@ export class InMemoryHabitRepository implements IHabitRepository {
       completedDates: raw.completedDates.map((d) => new Date(d)),
       createdAt: new Date(raw.createdAt),
       updatedAt: new Date(raw.updatedAt),
-      isArchived: raw.isArchived,
-    });
+    };
+    if (raw.reminderTime !== null) {
+      props.reminderTime = raw.reminderTime;
+    }
+    if (raw.archivedAt !== null) {
+      props.archivedAt = new Date(raw.archivedAt);
+    }
+    return Habit.reconstitute(props);
   }
 }

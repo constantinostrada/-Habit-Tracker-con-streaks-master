@@ -1,7 +1,7 @@
 import { Streak } from '../value-objects/Streak';
-import { Frequency } from '../value-objects/Frequency';
+import { HabitFrequency } from '../value-objects/HabitFrequency';
 
-const daily = Frequency.daily();
+const daily = HabitFrequency.daily();
 
 /** Build a date N days ago from today (normalised to midnight). */
 const daysAgo = (n: number): Date => {
