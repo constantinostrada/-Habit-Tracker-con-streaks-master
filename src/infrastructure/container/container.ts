@@ -9,6 +9,7 @@
 
 import { InMemoryHabitRepository } from '../repositories/InMemoryHabitRepository';
 import { InMemoryUserRepository } from '../repositories/InMemoryUserRepository';
+import { InMemoryCheckInRepository } from '../repositories/InMemoryCheckInRepository';
 import { UuidGenerator } from '../id/UuidGenerator';
 
 import { CreateHabitUseCase } from '../../application/use-cases/CreateHabitUseCase';
@@ -20,10 +21,14 @@ import { UnmarkHabitCompletedUseCase } from '../../application/use-cases/UnmarkH
 import { ArchiveHabitUseCase } from '../../application/use-cases/ArchiveHabitUseCase';
 import { DeleteHabitUseCase } from '../../application/use-cases/DeleteHabitUseCase';
 import { GetStreakSummaryUseCase } from '../../application/use-cases/GetStreakSummaryUseCase';
+import { CreateCheckInUseCase } from '../../application/use-cases/CreateCheckInUseCase';
+import { DeleteCheckInUseCase } from '../../application/use-cases/DeleteCheckInUseCase';
+import { ListCheckInsByHabitUseCase } from '../../application/use-cases/ListCheckInsByHabitUseCase';
 
 // ─── Singletons (module-level, shared across requests in the same process) ────
 const habitRepository = new InMemoryHabitRepository();
 const userRepository = new InMemoryUserRepository();
+const checkInRepository = new InMemoryCheckInRepository();
 const idGenerator = new UuidGenerator();
 
 // ─── Use case factories (new instance per call keeps them stateless) ──────────
@@ -64,5 +69,17 @@ export function makeGetStreakSummaryUseCase(): GetStreakSummaryUseCase {
   return new GetStreakSummaryUseCase(habitRepository);
 }
 
+export function makeCreateCheckInUseCase(): CreateCheckInUseCase {
+  return new CreateCheckInUseCase(habitRepository, checkInRepository, idGenerator);
+}
+
+export function makeDeleteCheckInUseCase(): DeleteCheckInUseCase {
+  return new DeleteCheckInUseCase(habitRepository, checkInRepository);
+}
+
+export function makeListCheckInsByHabitUseCase(): ListCheckInsByHabitUseCase {
+  return new ListCheckInsByHabitUseCase(habitRepository, checkInRepository);
+}
+
 // Exported for testing (allows seeding / clearing between tests)
-export { habitRepository, userRepository };
+export { habitRepository, userRepository, checkInRepository };
