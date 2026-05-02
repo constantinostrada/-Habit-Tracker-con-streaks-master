@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DomainError, NotFoundError, UnauthorizedError } from '../../../domain/errors/DomainError';
+import { ConflictError } from '../../../application/use-cases/CreateCheckInUseCase';
 
 /**
  * Thin helpers for building consistent JSON API responses.
@@ -32,6 +33,9 @@ export function handleError(error: unknown): NextResponse {
   }
   if (error instanceof UnauthorizedError) {
     return errorResponse(error.message, 403);
+  }
+  if (error instanceof ConflictError) {
+    return errorResponse(error.message, 409);
   }
   if (error instanceof DomainError) {
     return errorResponse(error.message, 422);
